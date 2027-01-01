@@ -11,12 +11,18 @@ let state = initial;
 const listeners = new Set<() => void>();
 
 /**
- * L'élément <audio> vit dans la page, posé par PlayerBar.
+ * L'élément <audio> vit dans la page, posé une seule fois par PlayerBar.
  *
  * Un élément créé avec new Audio() n'appartient à aucun document : sur
  * téléphone, le navigateur le traite comme secondaire et peut le mettre en
  * pause ou le reprendre pour récupérer de la mémoire, pendant un défilement
  * par exemple. Dans la page, il est traité comme le lecteur de la page.
+ *
+ * Il est posé dans <body>, hors de l'arbre React. La mise en page qui porte
+ * le lecteur est celle de [lang] : changer de langue la remonte, et un
+ * élément rendu par React serait alors refait à neuf. L'ancien, retiré de la
+ * page, continuerait de jouer — on entendrait la radio deux fois, trois fois
+ * à la langue suivante.
  */
 let el: HTMLAudioElement | null = null;
 let bound: HTMLAudioElement | null = null;
@@ -163,17 +169,14 @@ function hook() {
   });
 }
 
-/** Appelé par PlayerBar avec l'élément <audio> de la page. */
-export function attach(node: HTMLAudioElement | null) {
-  el = node;
-  if (!node) {
-    clearInterval(checker);
-    clearTimeout(retry);
-    return;
-  }
-  node.preload = "none";
-  node.volume = state.volume;
-  bind(node);
+/** Appelé par PlayerBar. Ne fait rien si le lecteur est déjà en place. */
+export function mount() {
+  if (el || typeof document === "undefined") return;
+  el = document.createElement("audio");
+  el.preload = "none";
+  el.volume = state.volume;
+  document.body.appendChild(el);
+  bind(el);
   hook();
   // Le son jouait avant le rechargement : on reprend si le navigateur l'accepte.
   let again = false;

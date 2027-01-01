@@ -2,23 +2,18 @@
 
 import type { Dictionary } from "@/lib/i18n";
 import { station } from "@/content/station";
-import { useEffect, useRef } from "react";
-import { attach, setVolume, toggle, usePlayer } from "@/lib/player";
+import { useEffect } from "react";
+import { mount, setVolume, toggle, usePlayer } from "@/lib/player";
 import { PlayIcon } from "./PlayButton";
 
 export function PlayerBar({ t }: { t: Dictionary["player"] }) {
   const { status, volume } = usePlayer();
-  const audio = useRef<HTMLAudioElement>(null);
-
-  // Un seul élément <audio>, dans la page, monté une fois pour tout le site.
-  useEffect(() => {
-    attach(audio.current);
-    return () => attach(null);
-  }, []);
+  // Posé une fois dans la page, et jamais refait : changer de langue remonte
+  // cette mise en page, le lecteur doit y survivre.
+  useEffect(mount, []);
   const active = status === "playing" || status === "loading";
   return (
     <section aria-label={t.live} className="sticky bottom-0 z-40 bg-navy pb-[env(safe-area-inset-bottom)] text-white">
-      <audio ref={audio} preload="none" />
       <div className="wrap flex min-h-16 items-center gap-4 py-2 short:min-h-13 short:py-1">
         <button
           type="button"
