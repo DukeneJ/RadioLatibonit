@@ -4,13 +4,29 @@ const MIME = "audio/mpeg";
 /** Avance gardée en mémoire : un direct ne finit jamais, il faut élaguer. */
 const KEEP_S = 45;
 
+type Maker = { new (): MediaSource; isTypeSupported(type: string): boolean };
+
+/**
+ * Qui sait recevoir ce flux morceau par morceau.
+ *
+ * L'iPhone n'a pas MediaSource ; depuis iOS 17.1 il a ManagedMediaSource,
+ * qui fait la même chose en laissant le système couper le robinet quand la
+ * réserve suffit. On garde MediaSource en premier là où les deux existent.
+ */
+function maker(): { make: Maker; managed: boolean } | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { MediaSource?: Maker; ManagedMediaSource?: Maker };
+  for (const [make, managed] of [[w.MediaSource, false], [w.ManagedMediaSource, true]] as const) {
+    if (make && typeof make.isTypeSupported === "function" && make.isTypeSupported(MIME)) {
+      return { make, managed };
+    }
+  }
+  return null;
+}
+
 /** Le navigateur sait-il recevoir le flux morceau par morceau ? */
 export function canFeed() {
-  return (
-    typeof MediaSource !== "undefined" &&
-    typeof MediaSource.isTypeSupported === "function" &&
-    MediaSource.isTypeSupported(MIME)
-  );
+  return maker() !== null;
 }
 
 export type Feed = { stop: () => void };
@@ -28,21 +44,30 @@ export type Feed = { stop: () => void };
  */
 export function feed(el: HTMLAudioElement, url: string, lost: () => void): Feed {
   const abort = new AbortController();
-  const ms = new MediaSource();
-  const address = URL.createObjectURL(ms);
+  const how = maker()!;
+  const ms = new how.make();
   const waiting: Uint8Array<ArrayBuffer>[] = [];
   let sb: SourceBuffer | null = null;
   let closed = false;
+  let address: string | null = null;
 
   // Posé tout de suite : l'appel à play() doit suivre le clic sans attendre,
   // sinon le navigateur n'y voit plus un geste de l'auditeur.
-  el.src = address;
+  if (how.managed) {
+    // ManagedMediaSource se branche par srcObject, et refuse de servir
+    // tant que la lecture à distance n'est pas écartée.
+    el.disableRemotePlayback = true;
+    (el as HTMLAudioElement & { srcObject: unknown }).srcObject = ms;
+  } else {
+    address = URL.createObjectURL(ms);
+    el.src = address;
+  }
 
   const stop = () => {
     if (closed) return;
     closed = true;
     abort.abort();
-    URL.revokeObjectURL(address);
+    if (address) URL.revokeObjectURL(address);
   };
 
   const cut = (hard = false) => {

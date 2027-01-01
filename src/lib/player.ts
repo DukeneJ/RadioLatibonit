@@ -41,12 +41,15 @@ let hooked = false;
 /** Remplissage morceau par morceau : le son part bien plus vite. */
 let direct = false;
 let pipe: Feed | null = null;
+let guard: ReturnType<typeof setTimeout> | undefined;
 
 const WANT_KEY = "latibonit:playing";
 const STALL_MS = 15_000;
 const CHECK_MS = 3_000;
 const ERROR_AFTER = 5;
 const MAX_WAIT_MS = 15_000;
+/** Temps laissé au remplissage direct pour donner du son avant d'y renoncer. */
+const GIVE_UP_MS = 5_000;
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -78,9 +81,11 @@ function bind(node: HTMLAudioElement) {
 
   node.addEventListener("playing", () => {
     attempts = 0;
+    clearTimeout(guard);
     lastMove = Date.now();
     set({ status: "playing" });
   });
+  node.addEventListener("loadedmetadata", () => clearTimeout(guard));
   node.addEventListener("waiting", () => {
     lastMove = Date.now();
     if (state.status === "playing") set({ status: "loading" });
@@ -119,6 +124,7 @@ function watch() {
 }
 
 function cut() {
+  clearTimeout(guard);
   pipe?.stop();
   pipe = null;
 }
@@ -132,8 +138,18 @@ function start() {
   stopping = false;
   // Le remplissage pose src lui-même ; sinon, poser src lance le chargement,
   // et un load() de plus ne ferait que tout remettre à zéro.
-  if (direct) pipe = feed(el, source(), () => { if (wanted) reconnect(); });
-  else el.src = source();
+  if (direct) {
+    pipe = feed(el, source(), () => { if (wanted) reconnect(); });
+    // Le remplissage direct n'est pas vérifiable sur tous les téléphones :
+    // s'il ne donne pas de son, on repasse à la voie simple sans attendre
+    // les reconnexions, que l'auditeur entendrait comme un silence.
+    guard = setTimeout(() => {
+      if (!wanted || state.status === "playing" || !direct) return;
+      direct = false;
+      attempts = 0;
+      start();
+    }, GIVE_UP_MS);
+  } else el.src = source();
   lastTime = 0;
   lastMove = Date.now();
   if (state.status !== "error") set({ status: "loading" });
