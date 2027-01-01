@@ -17,9 +17,14 @@ function useHaitiNow() {
   return now;
 }
 
-export function OnAir({ label }: { label: string }) {
+/** L'émission en cours, ou null. */
+export function useOnAir() {
   const now = useHaitiNow();
-  const show = now && programmes.find((p) => isOnAir(p, now));
+  return (now && programmes.find((p) => isOnAir(p, now))) || null;
+}
+
+export function OnAir({ label }: { label: string }) {
+  const show = useOnAir();
   if (!show) return null;
   return <p className="mt-5 text-lg"><span className="font-bold">{label} :</span> {show.title}{show.host && `, ${show.host}`}</p>;
 }

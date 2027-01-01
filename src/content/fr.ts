@@ -18,6 +18,8 @@ export const fr = {
   direct: {
     title: "91.1 FM en direct", description: "Écoutez Radio Latibonit 91.1 FM en direct de Saint-Marc, Haïti.",
     talk: "Parler au studio", call: "Appeler", voice: "Envoyer une note vocale sur WhatsApp",
+    video: "Vidéo en direct", liveVideo: "En direct", connecting: "Connexion…",
+    sound: "Activer le son", mute: "Couper le son", fullscreen: "Plein écran",
   },
   programmes: {
     title: "Programmes", description: "La grille des programmes de Radio Latibonit 91.1 FM, à l’heure d’Haïti.",

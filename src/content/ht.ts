@@ -20,6 +20,8 @@ export const ht: Dictionary = {
   direct: {
     title: "91.1 FM an dirèk", description: "Koute Radio Latibonit 91.1 FM an dirèk depi Sen Mak, Ayiti.",
     talk: "Pale ak estidyo a", call: "Rele", voice: "Voye yon nòt vokal sou WhatsApp",
+    video: "Videyo an dirèk", liveVideo: "An dirèk", connecting: "N ap konekte…",
+    sound: "Mete son an", mute: "Koupe son an", fullscreen: "Plen ekran",
   },
   programmes: {
     title: "Pwogram", description: "Orè pwogram Radio Latibonit 91.1 FM, sou lè Ayiti.",
