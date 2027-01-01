@@ -8,6 +8,11 @@ export const station = {
   frequency: 91.1,
   url: "https://radiolatibonit.com",
   stream: "https://polaris.nucast.co.uk:6553/stream",
+  /** Flux plus léger (96–128 kbps) pour les connexions lentes ou comptées.
+   *  Vide : tout le monde reçoit le flux principal, qui est à 320 kbps. */
+  streamLow: "" as string,
+  /** Adresse WHEP du serveur vidéo. Vide : la page « En direct » reste en audio seul. */
+  video: { whep: "" as string },
   phones: [
     { label: "+509 3785-1111", href: "tel:+50937851111" },
     { label: "+509 3508-7777", href: "tel:+50935087777" },

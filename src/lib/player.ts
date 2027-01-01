@@ -6,27 +6,36 @@ import { station } from "@/content/station";
 export type Status = "idle" | "loading" | "playing" | "error";
 type State = { status: Status; volume: number };
 
-// Un seul lecteur pour tout le site : le son continue quand on change de page ou de langue.
 const initial: State = { status: "idle", volume: 1 };
 let state = initial;
-let audio: HTMLAudioElement | null = null;
-let retryTimer: ReturnType<typeof setTimeout> | undefined;
-let checkTimer: ReturnType<typeof setInterval> | undefined;
-// L'auditeur veut du son : tant que c'est vrai, on se reconnecte tout seul.
+const listeners = new Set<() => void>();
+
+/**
+ * L'élément <audio> vit dans la page, posé par PlayerBar.
+ *
+ * Un élément créé avec new Audio() n'appartient à aucun document : sur
+ * téléphone, le navigateur le traite comme secondaire et peut le mettre en
+ * pause ou le reprendre pour récupérer de la mémoire, pendant un défilement
+ * par exemple. Dans la page, il est traité comme le lecteur de la page.
+ */
+let el: HTMLAudioElement | null = null;
+let bound: HTMLAudioElement | null = null;
+
+/** L'auditeur veut du son. Tant que c'est vrai, on se rattrape tout seul. */
 let wanted = false;
+/** Pause demandée par nous : à ne pas confondre avec une pause du système. */
+let stopping = false;
 let attempts = 0;
 let lastTime = 0;
 let lastMove = 0;
+let retry: ReturnType<typeof setTimeout> | undefined;
+let checker: ReturnType<typeof setInterval> | undefined;
 let hooked = false;
-const listeners = new Set<() => void>();
 
-/** Aucun son reçu pendant ce temps : la connexion est morte, on recommence. */
-const STALL_MS = 12_000;
-/** Fréquence du contrôle d'avancement. */
+const WANT_KEY = "latibonit:playing";
+const STALL_MS = 15_000;
 const CHECK_MS = 3_000;
-/** Échecs consécutifs avant d'afficher une erreur à l'écran. */
 const ERROR_AFTER = 5;
-/** Attente maximale entre deux tentatives. */
 const MAX_WAIT_MS = 15_000;
 
 function set(next: Partial<State>) {
@@ -34,127 +43,165 @@ function set(next: Partial<State>) {
   listeners.forEach((l) => l());
 }
 
-/** Ferme l'élément audio en cours sans toucher à l'intention de l'auditeur. */
-function teardown() {
-  clearTimeout(retryTimer);
-  clearInterval(checkTimer);
-  retryTimer = undefined;
-  checkTimer = undefined;
-  if (!audio) return;
-  const old = audio;
-  audio = null;
-  old.pause();
-  old.removeAttribute("src");
-  old.load();
+/** Mémorise l'intention pour la retrouver après un rechargement de la page. */
+function remember(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(WANT_KEY, "1");
+    else sessionStorage.removeItem(WANT_KEY);
+  } catch { /* navigation privée */ }
 }
 
-/** Une connexion a lâché : on réessaie, de plus en plus espacé. */
-function reconnect() {
-  if (!wanted) return;
-  teardown();
-  attempts++;
-  set({ status: attempts > ERROR_AFTER ? "error" : "loading" });
-  const wait = Math.min(1000 * 2 ** (attempts - 1), MAX_WAIT_MS);
-  retryTimer = setTimeout(open, wait);
+type Connection = { saveData?: boolean; effectiveType?: string };
+
+/** Flux allégé quand la connexion est lente ou comptée, s'il en existe un. */
+function source() {
+  const c = (navigator as Navigator & { connection?: Connection }).connection;
+  const slow = !!c && (c.saveData === true || ["slow-2g", "2g", "3g"].includes(c.effectiveType ?? ""));
+  const base = slow && station.streamLow ? station.streamLow : station.stream;
+  // Une reconnexion ne doit pas retomber sur la connexion morte.
+  return attempts ? `${base}${base.includes("?") ? "&" : "?"}_=${Date.now()}` : base;
 }
 
-/** Le flux avance-t-il toujours ? Un flux figé ne déclenche pas toujours « error ». */
-function check() {
-  const el = audio;
-  if (!el || !wanted) return;
-  if (el.paused) return;
-  if (el.currentTime > lastTime) {
-    lastTime = el.currentTime;
-    lastMove = Date.now();
-    return;
-  }
-  if (Date.now() - lastMove > STALL_MS) reconnect();
-}
+function bind(node: HTMLAudioElement) {
+  if (bound === node) return;
+  bound = node;
 
-function open() {
-  teardown();
-  // Paramètre anti-cache : une reconnexion ne doit pas retomber sur la connexion morte.
-  const url = attempts ? `${station.stream}?_=${Date.now()}` : station.stream;
-  const el = new Audio();
-  el.preload = "none";
-  el.src = url;
-  audio = el;
-  el.volume = state.volume;
-  lastTime = 0;
-  lastMove = Date.now();
-
-  const mine = (fn: () => void) => () => { if (audio === el) fn(); };
-
-  el.addEventListener("playing", mine(() => {
+  node.addEventListener("playing", () => {
     attempts = 0;
     lastMove = Date.now();
     set({ status: "playing" });
-  }));
-  el.addEventListener("waiting", mine(() => {
+  });
+  node.addEventListener("waiting", () => {
     lastMove = Date.now();
     if (state.status === "playing") set({ status: "loading" });
-  }));
-  // Icecast coupe : on reprend au lieu d'abandonner.
-  el.addEventListener("error", mine(reconnect));
-  el.addEventListener("ended", mine(reconnect));
-  // « stalled » se déclenche dès 3 s sans données, même quand la réserve de son
-  // suffit encore : on ne coupe pas pour autant, c'est le contrôle d'avancement
-  // ci-dessous qui tranche.
-  el.addEventListener("stalled", mine(() => {
+  });
+  // « stalled » arrive dès 3 s sans données, même quand la réserve suffit :
+  // on le signale sans couper, le contrôle d'avancement tranchera.
+  node.addEventListener("stalled", () => {
     if (state.status === "playing") set({ status: "loading" });
-  }));
-  // Pause demandée par le téléphone (appel, écouteurs débranchés) : on respecte.
-  el.addEventListener("pause", mine(() => { if (wanted) stop(); }));
+  });
+  node.addEventListener("error", () => { if (wanted) reconnect(); });
+  node.addEventListener("ended", () => { if (wanted) reconnect(); });
 
-  checkTimer = setInterval(check, CHECK_MS);
-  if (state.status !== "error") set({ status: "loading" });
-  el.play().catch(mine(reconnect));
-
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: `${station.name} ${station.frequency} FM`,
-      artist: station.slogan,
-      artwork: [{ src: "/icon-512.png", sizes: "512x512", type: "image/png" }],
+  // Pause que nous n'avons pas demandée (système, mémoire, interruption) :
+  // on reprend au lieu de tout arrêter.
+  node.addEventListener("pause", () => {
+    if (!wanted || stopping) return;
+    void node.play().catch((e: DOMException) => {
+      if (e?.name === "NotAllowedError") stop();
+      else reconnect();
     });
-    navigator.mediaSession.setActionHandler("play", play);
-    navigator.mediaSession.setActionHandler("pause", stop);
-    navigator.mediaSession.setActionHandler("stop", stop);
-  }
+  });
 }
 
-/** Le réseau revient ou l'onglet repasse devant : on retente tout de suite. */
+function watch() {
+  clearInterval(checker);
+  checker = setInterval(() => {
+    if (!el || !wanted || el.paused) return;
+    if (el.currentTime > lastTime) {
+      lastTime = el.currentTime;
+      lastMove = Date.now();
+      return;
+    }
+    // Un flux figé ne déclenche aucun évènement : seul l'avancement le dit.
+    if (Date.now() - lastMove > STALL_MS) reconnect();
+  }, CHECK_MS);
+}
+
+function start() {
+  if (!el || !wanted) return;
+  clearTimeout(retry);
+  stopping = true;
+  el.pause();
+  stopping = false;
+  el.src = source();
+  el.load();
+  lastTime = 0;
+  lastMove = Date.now();
+  if (state.status !== "error") set({ status: "loading" });
+  watch();
+  el.play().catch((e: DOMException) => {
+    if (e?.name === "NotAllowedError") stop();
+    else reconnect();
+  });
+  announce();
+}
+
+function reconnect() {
+  if (!wanted) return;
+  attempts++;
+  set({ status: attempts > ERROR_AFTER ? "error" : "loading" });
+  clearTimeout(retry);
+  retry = setTimeout(start, Math.min(1000 * 2 ** (attempts - 1), MAX_WAIT_MS));
+}
+
+function announce() {
+  if (!("mediaSession" in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: `${station.name} ${station.frequency} FM`,
+    artist: station.slogan,
+    artwork: [{ src: "/icon-512.png", sizes: "512x512", type: "image/png" }],
+  });
+  navigator.mediaSession.setActionHandler("play", play);
+  navigator.mediaSession.setActionHandler("pause", stop);
+  navigator.mediaSession.setActionHandler("stop", stop);
+}
+
 function hook() {
   if (hooked || typeof window === "undefined") return;
   hooked = true;
   window.addEventListener("online", () => {
     if (!wanted || state.status === "playing") return;
     attempts = 0;
-    clearTimeout(retryTimer);
-    open();
+    start();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden || !wanted) return;
-    if (!audio || audio.paused) {
-      attempts = 0;
-      clearTimeout(retryTimer);
-      open();
-    } else {
-      lastMove = Date.now();
-    }
+    if (document.hidden || !wanted || !el) return;
+    // On reprend sans reconstruire : une connexion qui marche est précieuse.
+    if (el.paused) void el.play().catch(() => reconnect());
+    else lastMove = Date.now();
   });
 }
 
-export function play() {
-  wanted = true;
-  attempts = 0;
+/** Appelé par PlayerBar avec l'élément <audio> de la page. */
+export function attach(node: HTMLAudioElement | null) {
+  el = node;
+  if (!node) {
+    clearInterval(checker);
+    clearTimeout(retry);
+    return;
+  }
+  node.preload = "none";
+  node.volume = state.volume;
+  bind(node);
   hook();
-  open();
+  // Le son jouait avant le rechargement : on reprend si le navigateur l'accepte.
+  let again = false;
+  try { again = sessionStorage.getItem(WANT_KEY) === "1"; } catch { /* vide */ }
+  if (again) play();
+}
+
+export function play() {
+  if (!el) return;
+  wanted = true;
+  remember(true);
+  attempts = 0;
+  start();
 }
 
 export function stop() {
   wanted = false;
+  remember(false);
   attempts = 0;
-  teardown();
+  clearTimeout(retry);
+  clearInterval(checker);
+  if (el) {
+    stopping = true;
+    el.pause();
+    el.removeAttribute("src");
+    el.load();
+    stopping = false;
+  }
   set({ status: "idle" });
 }
 
@@ -164,7 +211,7 @@ export function toggle() {
 }
 
 export function setVolume(volume: number) {
-  if (audio) audio.volume = volume;
+  if (el) el.volume = volume;
   set({ volume });
 }
 
