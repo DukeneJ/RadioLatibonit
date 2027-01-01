@@ -8,7 +8,7 @@
   "scripts": {
     "images": "node scripts/images.mjs",
     "dev": "node scripts/images.mjs && next dev",
-    "build": "node scripts/images.mjs && next build",
+    "build": "node scripts/images.mjs && next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },
