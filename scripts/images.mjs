@@ -57,3 +57,26 @@ try {
     console.warn(`Bandeau d'accueil non créé : ${error.message}`);
   }
 }
+
+// Marque de l'en-tête : la seule bande « Radio Latibonit » du logo. Le logo
+// entier porte quatre lignes de texte, illisibles à la hauteur d'un en-tête.
+const WORDMARK = path.join(DIR, "wordmark.webp");
+const LOGO = path.join(DIR, "logo.webp");
+try {
+  await access(WORDMARK);
+} catch {
+  try {
+    await access(LOGO);
+    await writeFile(
+      WORDMARK,
+      await sharp(LOGO)
+        .extract({ left: 66, top: 46, width: 452, height: 106 })
+        .resize({ width: 904 })
+        .webp({ quality: 92 })
+        .toBuffer(),
+    );
+    console.log("Image enregistrée : wordmark.webp");
+  } catch (error) {
+    console.warn(`Marque d'en-tête non créée : ${error.message}`);
+  }
+}

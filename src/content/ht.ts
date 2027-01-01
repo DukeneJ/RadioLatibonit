@@ -5,6 +5,7 @@ export const ht: Dictionary = {
     home: "Akèy", direct: "An dirèk", programmes: "Pwogram", equipe: "Ekip",
     "a-propos": "Kiyès nou ye", publicite: "Piblisite", contact: "Kontak",
     menu: "Meni", close: "Fèmen", skip: "Ale nan kontni a", switchTo: "Français",
+    language: "Lang",
   },
   player: {
     listen: "Koute an dirèk", stop: "Kanpe", loading: "N ap konekte…", live: "An dirèk",

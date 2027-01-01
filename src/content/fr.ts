@@ -3,6 +3,7 @@ export const fr = {
     home: "Accueil", direct: "En direct", programmes: "Programmes", equipe: "Équipe",
     "a-propos": "À propos", publicite: "Publicité", contact: "Contact",
     menu: "Menu", close: "Fermer", skip: "Aller au contenu", switchTo: "Kreyòl",
+    language: "Langue",
   },
   player: {
     listen: "Écouter en direct", stop: "Arrêter", loading: "Connexion…", live: "En direct",
