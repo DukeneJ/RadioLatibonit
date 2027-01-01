@@ -34,8 +34,15 @@ export default async function Layout({ children, params }: { children: ReactNode
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = dictionaries[lang];
+  const streamOrigin = new URL(station.stream).origin;
   return (
     <html lang={htmlLang[lang]}>
+      <head>
+        {/* Le serveur du flux est au Royaume-Uni : ouvrir la connexion au
+            chargement épargne à l'auditeur une demi-seconde après son clic. */}
+        <link rel="preconnect" href={streamOrigin} />
+        <link rel="dns-prefetch" href={streamOrigin} />
+      </head>
       <body className="flex min-h-dvh flex-col">
         <a href="#contenu" className="sr-only z-60 bg-white p-4 font-bold focus:not-sr-only focus:fixed">{t.nav.skip}</a>
         <Header lang={lang} t={t.nav} />

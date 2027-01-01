@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { station } from "@/content/station";
+import { canFeed, feed, type Feed } from "./stream";
 
 export type Status = "idle" | "loading" | "playing" | "error";
 type State = { status: Status; volume: number };
@@ -37,6 +38,9 @@ let lastMove = 0;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let checker: ReturnType<typeof setInterval> | undefined;
 let hooked = false;
+/** Remplissage morceau par morceau : le son part bien plus vite. */
+let direct = false;
+let pipe: Feed | null = null;
 
 const WANT_KEY = "latibonit:playing";
 const STALL_MS = 15_000;
@@ -114,14 +118,22 @@ function watch() {
   }, CHECK_MS);
 }
 
+function cut() {
+  pipe?.stop();
+  pipe = null;
+}
+
 function start() {
   if (!el || !wanted) return;
   clearTimeout(retry);
+  cut();
   stopping = true;
   el.pause();
   stopping = false;
-  el.src = source();
-  el.load();
+  // Le remplissage pose src lui-même ; sinon, poser src lance le chargement,
+  // et un load() de plus ne ferait que tout remettre à zéro.
+  if (direct) pipe = feed(el, source(), () => { if (wanted) reconnect(); });
+  else el.src = source();
   lastTime = 0;
   lastMove = Date.now();
   if (state.status !== "error") set({ status: "loading" });
@@ -136,6 +148,8 @@ function start() {
 function reconnect() {
   if (!wanted) return;
   attempts++;
+  // Deux échecs de suite : on repasse à la façon simple, plus lente mais sûre.
+  if (direct && attempts >= 3) direct = false;
   set({ status: attempts > ERROR_AFTER ? "error" : "loading" });
   clearTimeout(retry);
   retry = setTimeout(start, Math.min(1000 * 2 ** (attempts - 1), MAX_WAIT_MS));
@@ -175,6 +189,7 @@ export function mount() {
   el = document.createElement("audio");
   el.preload = "none";
   el.volume = state.volume;
+  direct = canFeed();
   document.body.appendChild(el);
   bind(el);
   hook();
@@ -198,6 +213,7 @@ export function stop() {
   attempts = 0;
   clearTimeout(retry);
   clearInterval(checker);
+  cut();
   if (el) {
     stopping = true;
     el.pause();
