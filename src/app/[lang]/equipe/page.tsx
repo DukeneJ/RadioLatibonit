@@ -8,20 +8,33 @@ export async function generateMetadata(props: PageProps) {
   return pageMetadata(lang, "equipe", t.team.title, t.team.description);
 }
 
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <div className="flex items-center gap-5">
+      <h2 className="sign shrink-0 text-2xl sm:text-3xl">{children}</h2>
+      <span aria-hidden className="h-px flex-1 bg-navy/15" />
+    </div>
+  );
+}
+
 export default async function Equipe(props: PageProps) {
   const { lang, t } = await getPage(props);
-  const grid = "mt-8 grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4";
   return (
     <>
-      <PageTitle>{t.team.title}</PageTitle>
-      <div className="wrap space-y-14 py-10 sm:py-20">
+      <PageTitle tone="navy" intro={t.team.description}>{t.team.title}</PageTitle>
+      <div className="wrap space-y-16 py-12 sm:space-y-20 sm:py-20">
         <section>
-          <h2 className="sign text-2xl sm:text-3xl">{t.team.management}</h2>
-          <div className={grid}>{management.map((m) => <TeamMember key={m.name} member={m} lang={lang} />)}</div>
+          <SectionTitle>{t.team.management}</SectionTitle>
+          {/* La direction compte peu de personnes : cadre plus étroit, cartes plus grandes. */}
+          <div className="mt-8 grid max-w-3xl gap-5 sm:grid-cols-2 sm:gap-7">
+            {management.map((m) => <TeamMember key={m.name} member={m} lang={lang} />)}
+          </div>
         </section>
         <section>
-          <h2 className="sign text-2xl sm:text-3xl">{t.team.hosts}</h2>
-          <div className={grid}>{hosts.map((m) => <TeamMember key={m.name} member={m} lang={lang} />)}</div>
+          <SectionTitle>{t.team.hosts}</SectionTitle>
+          <div className="mt-8 grid grid-cols-2 gap-5 sm:gap-7 lg:grid-cols-4">
+            {hosts.map((m) => <TeamMember key={m.name} member={m} lang={lang} />)}
+          </div>
         </section>
       </div>
     </>

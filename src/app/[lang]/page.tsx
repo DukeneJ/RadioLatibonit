@@ -64,7 +64,7 @@ export default async function Home(props: PageProps) {
 
       <section className="wrap py-12 sm:py-24">
         <h2 className={heading}>{t.home.team}</h2>
-        <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-2 gap-5 sm:gap-7 lg:grid-cols-4">
           {hosts.map((m) => <TeamMember key={m.name} member={m} lang={lang} />)}
         </div>
         <Link href={`/${lang}/equipe`} className={link}>{t.home.allTeam}</Link>
