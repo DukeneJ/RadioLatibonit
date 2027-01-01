@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/standard.css";
+
+/* Téléphone tenu à l’horizontale */
+@custom-variant short (@media (max-height: 30rem));
+
+@theme {
+  --color-leaf: #1f7a35;
+  --color-leaf-deep: #155a26;
+  --color-maize: #f6c637;
+  --color-navy: #16255c;
+  --color-sky: #e6effa;
+  --color-signal: #d3222a;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  html { scroll-padding-top: 6rem; }
+  body { -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    @apply bg-white text-navy antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 3px solid var(--color-signal); outline-offset: 3px; }
+  button { cursor: pointer; }
+}
+
+/* Lien assez grand pour le doigt */
+@utility tap {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+@utility sign {
+  font-stretch: 122%;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+@utility wrap {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-left: max(clamp(1.25rem, 4vw, 2.5rem), env(safe-area-inset-left));
+  padding-right: max(clamp(1.25rem, 4vw, 2.5rem), env(safe-area-inset-right));
+}
+
+/* Aiguille du cadran : elle se pose sur 91.1 quand la radio joue */
+.needle { transition: left 1.1s cubic-bezier(0.3, 1.25, 0.5, 1); }
+.needle[data-status="loading"] { animation: search 1.3s ease-in-out infinite alternate; }
+@keyframes search { from { left: 30%; } to { left: 56%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .needle { transition: none; }
+  .needle[data-status="loading"] { animation: none; }
+}
