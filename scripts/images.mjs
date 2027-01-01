@@ -38,3 +38,22 @@ for (const [name, remote, width] of FILES) {
   }
 }
 if (missing) console.warn(`${missing} image(s) manquante(s). Relancez « npm run images ».`);
+
+// Bandeau d'accueil : le bas de la photo de Saint-Marc, sans le texte incrusté
+// dans le haut du graphique d'origine. Recalculé seulement s'il manque.
+const HERO = path.join(DIR, "hero.webp");
+const SOURCE = path.join(DIR, "saint-marc.webp");
+try {
+  await access(HERO);
+} catch {
+  try {
+    await access(SOURCE);
+    await writeFile(
+      HERO,
+      await sharp(SOURCE).extract({ left: 0, top: 460, width: 1536, height: 564 }).webp({ quality: 86 }).toBuffer(),
+    );
+    console.log("Image enregistrée : hero.webp");
+  } catch (error) {
+    console.warn(`Bandeau d'accueil non créé : ${error.message}`);
+  }
+}
