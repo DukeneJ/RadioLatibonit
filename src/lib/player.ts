@@ -41,15 +41,40 @@ let hooked = false;
 /** Remplissage morceau par morceau : le son part bien plus vite. */
 let direct = false;
 let pipe: Feed | null = null;
-let guard: ReturnType<typeof setTimeout> | undefined;
+/** Le remplissage direct a déjà donné du son ici : le navigateur sait faire. */
+let proved = false;
+let guard: ReturnType<typeof setInterval> | undefined;
+/** Depuis quand le son tient sans accroc. */
+let since = 0;
 
 const WANT_KEY = "latibonit:playing";
-const STALL_MS = 15_000;
-const CHECK_MS = 3_000;
+const CHECK_MS = 1_000;
 const ERROR_AFTER = 5;
-const MAX_WAIT_MS = 15_000;
+const MAX_WAIT_MS = 8_000;
 /** Temps laissé au remplissage direct pour donner du son avant d'y renoncer. */
 const GIVE_UP_MS = 5_000;
+/** Et s'il donne des octets sans jamais donner de son, on n'attend pas plus. */
+const GIVE_UP_MAX_MS = 12_000;
+/** Figé devant un trou : on saute par-dessus au lieu de tout refaire. */
+const HOP_MS = 1_200;
+/** Figé alors que les octets arrivent : la réserve se remplit, on laisse faire. */
+const FILL_MS = 15_000;
+/** Figé, plus rien n'arrive, et le remplissage ne s'est pas rattrapé. */
+const DEAD_MS = 10_000;
+/** Figé sur la voie simple après avoir joué : là, personne ne nous rattrape. */
+const PLAIN_DEAD_MS = 6_000;
+/**
+ * Et avant d'avoir joué, il lui faut du temps.
+ *
+ * Laissée seule devant ce flux, la voie simple demande près de cinq secondes
+ * d'avance avant le premier son. Lui appliquer le délai ci-dessus la coupait
+ * juste avant qu'elle y arrive, encore et encore.
+ */
+const PLAIN_START_MS = 12_000;
+/** Lecture tenue avant de tenir la connexion pour sûre. */
+const SOLID_MS = 12_000;
+/** Retard sur le direct toléré avant de sauter au bord. */
+const DRIFT_S = 20;
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -75,19 +100,38 @@ function source() {
   return attempts ? `${base}${base.includes("?") ? "&" : "?"}_=${Date.now()}` : base;
 }
 
+/**
+ * Un play() refusé. Par nous, par le système, ou pour de bon.
+ *
+ * Changer la source interrompt le play() en cours : le navigateur rejette
+ * alors la promesse avec AbortError. Le prendre pour une panne déclenchait
+ * une reprise, qui changeait la source, qui rejetait le play() suivant — une
+ * cascade qui finissait par redémarrer une lecture déjà repartie.
+ */
+function refused(e: DOMException) {
+  if (e?.name === "AbortError") return;
+  if (e?.name === "NotAllowedError") stop();
+  else reconnect();
+}
+
 function bind(node: HTMLAudioElement) {
   if (bound === node) return;
   bound = node;
 
   node.addEventListener("playing", () => {
-    attempts = 0;
-    clearTimeout(guard);
+    clearInterval(guard);
+    // Du son sort : une reprise encore programmée ne ferait que le couper.
+    clearTimeout(retry);
+    retry = undefined;
     lastMove = Date.now();
+    since = Date.now();
+    if (direct) proved = true;
     set({ status: "playing" });
   });
-  node.addEventListener("loadedmetadata", () => clearTimeout(guard));
+  // « waiting » annonce une réserve vide : c'est le début d'une coupure, pas
+  // une preuve de santé. Remettre le compteur à zéro ici retardait d'autant
+  // la détection.
   node.addEventListener("waiting", () => {
-    lastMove = Date.now();
     if (state.status === "playing") set({ status: "loading" });
   });
   // « stalled » arrive dès 3 s sans données, même quand la réserve suffit :
@@ -102,29 +146,68 @@ function bind(node: HTMLAudioElement) {
   // on reprend au lieu de tout arrêter.
   node.addEventListener("pause", () => {
     if (!wanted || stopping) return;
-    void node.play().catch((e: DOMException) => {
-      if (e?.name === "NotAllowedError") stop();
-      else reconnect();
-    });
+    void node.play().catch(refused);
   });
+}
+
+/**
+ * Surveille l'avancement, seule preuve que du son sort vraiment.
+ *
+ * Un flux figé ne déclenche aucun évènement. Mais tous les blocages ne se
+ * soignent pas pareil, et refaire la connexion s'entend : c'est un silence.
+ * On regarde donc ce qui manque avant de choisir.
+ */
+function tick() {
+  if (!el || !wanted || el.paused) return;
+  const now = Date.now();
+  const b = el.buffered;
+  const end = b.length ? b.end(b.length - 1) : 0;
+
+  if (el.currentTime > lastTime + 0.01) {
+    lastTime = el.currentTime;
+    lastMove = now;
+    // Une connexion ne compte pour sûre qu'après avoir tenu un moment. Remettre
+    // le compteur dès la première seconde, comme on le faisait, empêchait une
+    // coupure toutes les deux secondes de jamais monter d'un cran.
+    if (attempts && state.status === "playing" && now - since > SOLID_MS) attempts = 0;
+    // Trop en retard sur le direct, après un onglet mis en veille par exemple :
+    // on revient au bord en gardant de quoi encaisser.
+    if (end - el.currentTime > DRIFT_S) el.currentTime = end - 4;
+    return;
+  }
+
+  const stuck = now - lastMove;
+
+  // Du son nous attend plus loin : le lecteur bute sur un trou. Sauter
+  // par-dessus ne coûte qu'un accroc ; refaire la connexion coûte un silence.
+  if (stuck > HOP_MS) {
+    for (let i = 0; i < b.length; i++) {
+      if (b.start(i) > el.currentTime + 0.05) {
+        el.currentTime = b.start(i) + 0.05;
+        lastMove = now;
+        return;
+      }
+    }
+  }
+
+  // Plus rien devant. Le réseau donne-t-il encore des octets ? Le remplissage
+  // se rebranche tout seul sans que la lecture s'arrête : tant qu'il y arrive,
+  // on le laisse faire plutôt que de tout reprendre à zéro.
+  const fed = pipe ? now - pipe.fed() : el.networkState === 2 ? 0 : Infinity;
+  const played = lastTime > 0;
+  const limit = pipe
+    ? (fed < 4_000 ? FILL_MS : DEAD_MS)
+    : (played ? PLAIN_DEAD_MS : PLAIN_START_MS);
+  if (stuck > limit) reconnect();
 }
 
 function watch() {
   clearInterval(checker);
-  checker = setInterval(() => {
-    if (!el || !wanted || el.paused) return;
-    if (el.currentTime > lastTime) {
-      lastTime = el.currentTime;
-      lastMove = Date.now();
-      return;
-    }
-    // Un flux figé ne déclenche aucun évènement : seul l'avancement le dit.
-    if (Date.now() - lastMove > STALL_MS) reconnect();
-  }, CHECK_MS);
+  checker = setInterval(tick, CHECK_MS);
 }
 
 function cut() {
-  clearTimeout(guard);
+  clearInterval(guard);
   pipe?.stop();
   pipe = null;
 }
@@ -132,6 +215,7 @@ function cut() {
 function start() {
   if (!el || !wanted) return;
   clearTimeout(retry);
+  retry = undefined;
   cut();
   stopping = true;
   el.pause();
@@ -143,32 +227,51 @@ function start() {
     // Le remplissage direct n'est pas vérifiable sur tous les téléphones :
     // s'il ne donne pas de son, on repasse à la voie simple sans attendre
     // les reconnexions, que l'auditeur entendrait comme un silence.
-    guard = setTimeout(() => {
-      if (!wanted || state.status === "playing" || !direct) return;
-      direct = false;
-      attempts = 0;
-      start();
-    }, GIVE_UP_MS);
+    //
+    // On regarde les octets avant de renoncer : une connexion lente qui
+    // remplit finira par donner du son, et la voie simple, elle, demande
+    // cinq secondes d'avance avant de commencer — on y perdrait.
+    let waited = 0;
+    guard = setInterval(() => {
+      if (!wanted || !direct || state.status === "playing") { clearInterval(guard); return; }
+      waited += CHECK_MS;
+      const coming = !!pipe && Date.now() - pipe.fed() < 3_000;
+      if ((!coming && waited >= GIVE_UP_MS) || waited >= GIVE_UP_MAX_MS) {
+        clearInterval(guard);
+        direct = false;
+        attempts = 0;
+        start();
+      }
+    }, CHECK_MS);
   } else el.src = source();
   lastTime = 0;
   lastMove = Date.now();
   if (state.status !== "error") set({ status: "loading" });
   watch();
-  el.play().catch((e: DOMException) => {
-    if (e?.name === "NotAllowedError") stop();
-    else reconnect();
-  });
+  el.play().catch(refused);
   announce();
 }
 
 function reconnect() {
-  if (!wanted) return;
+  // Une reprise déjà programmée ne doit pas être reprogrammée : le contrôle
+  // d'avancement passe toutes les secondes, et repousser l'échéance à chaque
+  // passage la repoussait indéfiniment. Le lecteur restait muet jusqu'à ce que
+  // l'auditeur reclique — c'est l'arrêt « de temps en temps » qu'on cherchait.
+  if (!wanted || retry) return;
   attempts++;
-  // Deux échecs de suite : on repasse à la façon simple, plus lente mais sûre.
-  if (direct && attempts >= 3) direct = false;
+  // Le remplissage direct n'a jamais donné de son ici et enchaîne les échecs :
+  // le contrôle ci-dessous repart à zéro à chaque reprise et n'aurait pas le
+  // temps de trancher. Une fois qu'il a donné du son, en revanche, on le garde :
+  // les pannes de réseau frappent les deux voies pareil, et la voie simple ne
+  // se rebranche pas toute seule.
+  if (direct && !proved && attempts >= 3) direct = false;
+  // On ne déclasse plus le remplissage direct sur des échecs réseau : ils
+  // frappent les deux voies pareil, et la voie simple ne se rebranche pas
+  // toute seule. C'est le contrôle ci-dessus, qui guette l'absence de son,
+  // qui décide d'en changer.
   set({ status: attempts > ERROR_AFTER ? "error" : "loading" });
-  clearTimeout(retry);
-  retry = setTimeout(start, Math.min(1000 * 2 ** (attempts - 1), MAX_WAIT_MS));
+  retry = setTimeout(() => { retry = undefined; start(); },
+    Math.min(1000 * 2 ** (attempts - 1), MAX_WAIT_MS));
 }
 
 function announce() {
@@ -194,7 +297,7 @@ function hook() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden || !wanted || !el) return;
     // On reprend sans reconstruire : une connexion qui marche est précieuse.
-    if (el.paused) void el.play().catch(() => reconnect());
+    if (el.paused) void el.play().catch(refused);
     else lastMove = Date.now();
   });
 }
@@ -228,6 +331,7 @@ export function stop() {
   remember(false);
   attempts = 0;
   clearTimeout(retry);
+  retry = undefined;
   clearInterval(checker);
   cut();
   if (el) {
