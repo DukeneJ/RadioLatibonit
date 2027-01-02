@@ -39,7 +39,7 @@ export type Member = {
 export const management: Member[] = [
   {
     name: "Jocelyn Ulysse",
-    role: { fr: "Président-directeur général", ht: "Prezidan direktè jeneral", en: "President and chief executive" },
+    role: { fr: "Président-directeur général", ht: "Prezidan direktè jeneral", en: "President and CEO" },
     photo: "/images/jocelyn-ulysse.webp",
     position: "40% 4%",
     zoom: 1.35,
