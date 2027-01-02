@@ -23,7 +23,7 @@ export default async function Ads(props: PageProps) {
           <h2 className="text-xl font-bold">{t.ads.other}</h2>
           <ul className="mt-4 space-y-1">
             {station.phones.map((p) => <li key={p.href}><a href={p.href} className={link}>{p.label}</a></li>)}
-            <li><a href={`mailto:${station.email}`} className={link}>{station.email}</a></li>
+            {[station.email, station.emailAlt].map((a) => <li key={a}><a href={`mailto:${a}`} className={link}>{a}</a></li>)}
           </ul>
         </section>
       </div>

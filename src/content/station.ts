@@ -13,6 +13,15 @@ export const station = {
   streamLow: "" as string,
   /** Adresse WHEP du serveur vidéo. Vide : la page « En direct » reste en audio seul. */
   video: { whep: "" as string },
+  /**
+   * Lancer le direct dès l'ouverture du site.
+   *
+   * Les navigateurs refusent le son tant que le visiteur n'a rien fait sur le
+   * site : la tentative est alors abandonnée sans bruit et le bouton reste là.
+   * Chrome la laisse passer aux habitués de la station, Safari et Firefox
+   * presque jamais. Mettre false pour ne plus essayer du tout.
+   */
+  autoplay: true,
   phones: [
     { label: "+509 3785-1111", href: "tel:+50937851111" },
     { label: "+509 3508-7777", href: "tel:+50935087777" },
@@ -20,7 +29,9 @@ export const station = {
   /** Ligne de la direction, distincte de celle du studio. */
   direction: { label: "+509 3777-4994", href: "tel:+50937774994" },
   whatsapp: { label: "+509 3785-1111", number: "50937851111" },
-  email: "radiolatibonit@gmail.com",
+  /** Adresse principale ; celle de Gmail reste en second recours. */
+  email: "contact@radiolatibonit.com",
+  emailAlt: "radiolatibonit@gmail.com",
   address: { street: "169, rue Louverture", city: "Saint-Marc", country: { fr: "Haïti", ht: "Ayiti", en: "Haiti" } as Text, postalCode: "HT4310" },
   facebook: "https://www.facebook.com/radiolatibonit",
   youtube: "https://www.youtube.com/@radiolatibonit911",

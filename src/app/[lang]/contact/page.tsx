@@ -32,7 +32,11 @@ export default async function Contact(props: PageProps) {
         <Row title={c.phone}>{station.phones.map((p) => <div key={p.href}><a href={p.href} className={link}>{p.label}</a></div>)}</Row>
         <Row title={c.direction}><a href={station.direction.href} className={link}>{station.direction.label}</a></Row>
         <Row title={c.whatsapp} note={c.whatsappNote}><a href={`https://wa.me/${station.whatsapp.number}`} target="_blank" rel="noreferrer" className={link}>{station.whatsapp.label}</a></Row>
-        <Row title={c.email} note={c.emailNote}><a href={`mailto:${station.email}`} className={link}>{station.email}</a></Row>
+        <Row title={c.email} note={c.emailNote}>
+          {[station.email, station.emailAlt].map((address) => (
+            <div key={address}><a href={`mailto:${address}`} className={link}>{address}</a></div>
+          ))}
+        </Row>
         <Row title={c.address}>
           <address className="not-italic">{station.address.street}<br />{station.address.city}, {station.address.country[lang]}<br />{c.postal} {station.address.postalCode}</address>
           <a href={map} target="_blank" rel="noreferrer" className={`${link} mt-2`}>{c.map}</a>

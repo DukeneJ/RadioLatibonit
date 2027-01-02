@@ -56,8 +56,15 @@ let solid = 0;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let checker: ReturnType<typeof setInterval> | undefined;
 let hooked = false;
+/** On est en train de creuser la réserve. */
+let digging = true;
+let beat: ReturnType<typeof setInterval> | undefined;
 
 const WANT_KEY = "latibonit:playing";
+/** Battement partagé par tous les onglets : dit qu'un d'eux diffuse. */
+const LIVE_KEY = "latibonit:live";
+/** Sans battement depuis ce délai, l'onglet qui jouait n'est plus là. */
+const BEAT_STALE_MS = 6_000;
 const TICK_MS = 1_000;
 /** Accroc plus court que cela : on ne dit rien, ça se répare tout seul. */
 const FREEZE_MS = 2_000;
@@ -94,6 +101,22 @@ const GIVE_UP_TRIES = 6;
 const PATIENCE_MS = 25_000;
 /** Retard sur le direct toléré avant de revenir au bord. */
 const DRIFT_S = 30;
+/**
+ * Réserve de son d'avance visée, en secondes.
+ *
+ * Le serveur envoie une avance d'environ quatre secondes à la connexion, puis
+ * le flux arrive au rythme où on l'écoute : la réserve reste donc à quatre
+ * secondes pour toujours, et toute coupure de réseau plus longue s'entend.
+ * Pour la creuser, il n'y a qu'un moyen : consommer un peu moins vite que ça
+ * n'arrive. Trois pour cent plus lent, hauteur du son inchangée, personne ne
+ * l'entend — et au bout de quelques minutes le lecteur a de quoi traverser
+ * une coupure sans un blanc.
+ */
+const TARGET_S = 12;
+/** En dessous de ce niveau, on recreuse. */
+const FLOOR_S = 6;
+/** L'allure pendant qu'on creuse. */
+const SLOW = 0.97;
 
 /**
  * Journal de bord, gardé en mémoire et jamais envoyé nulle part.
@@ -124,12 +147,15 @@ function set(next: Partial<State>) {
   listeners.forEach((l) => l());
 }
 
-/** Mémorise l'intention pour la retrouver après un rechargement de la page. */
+/**
+ * Mémorise l'intention pour la retrouver après un rechargement de la page.
+ *
+ * Trois états, pas deux : en écoute, arrêté, ou rien encore. Sans le
+ * « arrêté », un auditeur qui coupe le son puis recharge la page se le verrait
+ * relancer au visage par le démarrage automatique.
+ */
 function remember(on: boolean) {
-  try {
-    if (on) sessionStorage.setItem(WANT_KEY, "1");
-    else sessionStorage.removeItem(WANT_KEY);
-  } catch { /* navigation privée */ }
+  try { sessionStorage.setItem(WANT_KEY, on ? "1" : "0"); } catch { /* navigation privée */ }
 }
 
 type Connection = { saveData?: boolean; effectiveType?: string };
@@ -141,6 +167,49 @@ function source() {
   const base = slow && station.streamLow ? station.streamLow : station.stream;
   // Une reprise ne doit pas retomber sur la connexion morte.
   return tries ? `${base}${base.includes("?") ? "&" : "?"}_=${Date.now()}` : base;
+}
+
+/**
+ * Le battement qui dit aux autres onglets que celui-ci diffuse.
+ *
+ * Sans lui, un auditeur qui ouvre le site dans deux onglets entendrait la
+ * radio deux fois : le démarrage automatique part dans chacun. Le premier qui
+ * joue pose son battement, les suivants se taisent. Un clic, lui, passe
+ * toujours : c'est l'auditeur qui décide.
+ */
+function beatOn() {
+  const tick = () => { try { localStorage.setItem(LIVE_KEY, String(Date.now())); } catch { /* vide */ } };
+  tick();
+  clearInterval(beat);
+  beat = setInterval(tick, 2_000);
+}
+
+function beatOff() {
+  clearInterval(beat);
+  beat = undefined;
+  try { localStorage.removeItem(LIVE_KEY); } catch { /* vide */ }
+}
+
+function playingElsewhere() {
+  try {
+    const at = Number(localStorage.getItem(LIVE_KEY));
+    return !!at && Date.now() - at < BEAT_STALE_MS;
+  } catch { return false; }
+}
+
+/**
+ * Le navigateur laissera-t-il partir le son tout seul ?
+ *
+ * La question vaut d'être posée avant d'ouvrir le flux : une tentative
+ * refusée aurait déjà pris la connexion au serveur, compté un auditeur de
+ * plus dans ses statistiques et consommé un peu des données du visiteur, pour
+ * rien. Chrome et Firefox savent répondre ; ailleurs on essaie, et le refus
+ * arrive en une fraction de seconde.
+ */
+function mayAutoplay() {
+  const n = navigator as Navigator & { getAutoplayPolicy?: (kind: string) => string };
+  if (typeof n.getAutoplayPolicy !== "function") return true;
+  try { return n.getAutoplayPolicy("mediaelement") === "allowed"; } catch { return true; }
 }
 
 /** Date du dernier signe de vie du réseau. */
@@ -223,6 +292,17 @@ function tick() {
   const b = el.buffered;
   const end = b.length ? b.end(b.length - 1) : 0;
 
+  // La tête a reculé : chronologie repartie de zéro, mémoire reprise par le
+  // navigateur. Ce n'est pas un blocage, et la prendre pour tel faisait
+  // afficher « Chargement… » tout le temps qu'elle mettait à revenir au point
+  // où elle était. On se cale dessus et on repart de là.
+  if (el.currentTime < mark) {
+    log("tête revenue en arrière", { de: +mark.toFixed(2), à: +el.currentTime.toFixed(2) });
+    mark = el.currentTime;
+    moved = now;
+    return;
+  }
+
   // La tête avance : tout va bien.
   if (el.currentTime > mark + 0.01) {
     mark = el.currentTime;
@@ -239,7 +319,10 @@ function tick() {
     // on revient au bord en gardant de quoi encaisser.
     if (end - el.currentTime > DRIFT_S) {
       log("retard rattrapé", { retard: Math.round(end - el.currentTime) });
-      el.currentTime = end - 3;
+      // On retombe directement sur la réserve visée : les secondes sont là.
+      el.currentTime = end - TARGET_S;
+    } else {
+      pace(end - el.currentTime);
     }
     return;
   }
@@ -295,6 +378,32 @@ function tick() {
   reconnect();
 }
 
+/**
+ * Creuse la réserve tant qu'elle est courte, puis laisse filer.
+ *
+ * Seulement quand c'est nous qui tirons le flux. Sur la voie simple, c'est le
+ * navigateur qui lit la connexion, à l'allure où il joue : ralentir ne lui
+ * fait rien garder de plus — mesuré, la réserve reste à deux secondes — et
+ * le retard s'accumulerait dans la file du serveur, qui finit par couper les
+ * auditeurs trop lents. On n'y touche donc pas.
+ *
+ * Avec de l'hystérésis : sans elle, la réserve passerait son temps à franchir
+ * le seuil dans un sens puis dans l'autre, et l'allure changerait sans cesse.
+ */
+function pace(cushion: number) {
+  if (!el) return;
+  if (!pipe) {
+    if (el.playbackRate !== 1) el.playbackRate = 1;
+    return;
+  }
+  if (digging && cushion >= TARGET_S) digging = false;
+  else if (!digging && cushion < FLOOR_S) digging = true;
+  const rate = digging ? SLOW : 1;
+  if (el.playbackRate === rate) return;
+  log("allure", { vitesse: rate, réserve: +cushion.toFixed(1) });
+  el.playbackRate = rate;
+}
+
 function cut() {
   pipe?.stop();
   pipe = null;
@@ -311,6 +420,9 @@ function start() {
   began = Date.now();
   mark = 0;
   moved = began;
+  // Une connexion neuve ne reçoit que l'avance du serveur : tout est à recreuser.
+  digging = true;
+  el.playbackRate = 1;
   log("connexion", { voie: direct ? "directe" : "simple", essai: tries });
   // Le remplissage pose src lui-même ; sinon, poser src lance le chargement,
   // et un load() de plus ne ferait que tout remettre à zéro.
@@ -386,6 +498,8 @@ function hook() {
     else moved = Date.now();
   });
 
+  window.addEventListener("pagehide", () => { if (wanted) beatOff(); });
+
   (window as unknown as { __radio: () => Note[] }).__radio = diagnostics;
 }
 
@@ -395,18 +509,29 @@ export function mount() {
   el = document.createElement("audio");
   el.preload = "none";
   el.volume = state.volume;
+  const pitch = el as HTMLAudioElement & { webkitPreservesPitch?: boolean };
+  pitch.preservesPitch = true;
+  pitch.webkitPreservesPitch = true;
   direct = canFeed();
   document.body.appendChild(el);
   bind(el);
   hook();
-  // Le son jouait avant le rechargement : on reprend si le navigateur l'accepte.
-  let again = false;
-  try { again = sessionStorage.getItem(WANT_KEY) === "1"; } catch { /* vide */ }
-  if (again) play();
+  let before: string | null = null;
+  try { before = sessionStorage.getItem(WANT_KEY); } catch { /* vide */ }
+  // « 1 » : le son jouait avant le rechargement, on reprend. « 0 » : l'auditeur
+  // l'avait coupé, on se tait. Rien : première arrivée sur le site, on lance le
+  // direct si la station le demande — le navigateur tranchera.
+  if (playingElsewhere()) log("un autre onglet diffuse déjà");
+  else if (before === "1") play();
+  else if (before === null && station.autoplay && mayAutoplay()) {
+    log("démarrage automatique");
+    play();
+  }
 }
 
 export function play() {
   if (!el) return;
+  beatOn();
   wanted = true;
   heard = false;
   tries = 0;
@@ -416,6 +541,7 @@ export function play() {
 }
 
 export function stop() {
+  beatOff();
   wanted = false;
   heard = false;
   tries = 0;

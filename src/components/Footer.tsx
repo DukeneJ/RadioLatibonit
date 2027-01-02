@@ -15,7 +15,7 @@ export function Footer({ lang, t }: { lang: Locale; t: Dictionary["contact"] }) 
         </address>
         <ul>
           {station.phones.map((p) => <li key={p.href}><a className={link} href={p.href}>{p.label}</a></li>)}
-          <li><a className={link} href={`mailto:${station.email}`}>{station.email}</a></li>
+          {[station.email, station.emailAlt].map((a) => <li key={a}><a className={link} href={`mailto:${a}`}>{a}</a></li>)}
         </ul>
         <div>
           <p className="font-bold">{t.follow}</p>
