@@ -38,18 +38,21 @@ type Maker = { new (): MediaSource; isTypeSupported(type: string): boolean };
 /**
  * Qui sait recevoir ce flux morceau par morceau.
  *
- * L'iPhone n'a pas MediaSource ; depuis iOS 17.1 il a ManagedMediaSource, qui
- * fait la même chose en laissant le système fermer le robinet quand la réserve
- * suffit. On garde MediaSource en premier là où les deux existent.
+ * MediaSource seulement. L'iPhone ne l'a pas ; depuis iOS 17.1 il a
+ * ManagedMediaSource, et on s'en est servi un temps — à tort. Son principe est
+ * que le système, et non la page, décide quand les données circulent : il
+ * ferme le robinet quand la réserve lui suffit, et il peut fermer la source
+ * entière pour ménager la batterie ou les données. Chaque fermeture de ce
+ * genre obligeait le lecteur à tout reconstruire, donc à couper le son, et
+ * aucun navigateur d'ici ne permet de le vérifier.
+ *
+ * Sur iPhone on repasse donc par l'adresse du flux, que Safari sait lire
+ * nativement depuis toujours. Le premier son vient plus tard ; il vient.
  */
-function maker(): { make: Maker; managed: boolean } | null {
+function maker(): Maker | null {
   if (typeof window === "undefined") return null;
-  const w = window as unknown as { MediaSource?: Maker; ManagedMediaSource?: Maker };
-  for (const [make, managed] of [[w.MediaSource, false], [w.ManagedMediaSource, true]] as const) {
-    if (make && typeof make.isTypeSupported === "function" && make.isTypeSupported(MIME)) {
-      return { make, managed };
-    }
-  }
+  const make = (window as unknown as { MediaSource?: Maker }).MediaSource;
+  if (make && typeof make.isTypeSupported === "function" && make.isTypeSupported(MIME)) return make;
   return null;
 }
 
@@ -65,28 +68,18 @@ export type Feed = {
 };
 
 export function feed(el: HTMLAudioElement, url: string, lost: () => void): Feed {
-  const how = maker()!;
-  const ms = new how.make();
+  const ms = new (maker()!)();
   const queue: Uint8Array<ArrayBuffer>[] = [];
   const stopper = new AbortController();
   let sb: SourceBuffer | null = null;
   let closed = false;
   let blob: string | null = null;
   let last = Date.now();
-  /** L'iPhone a fermé le robinet lui-même : le silence est voulu, pas subi. */
-  let held = false;
 
   // Posé tout de suite : play() doit suivre le clic sans attendre, sinon le
   // navigateur n'y voit plus un geste de l'auditeur.
-  if (how.managed) {
-    // ManagedMediaSource se branche par srcObject, et refuse de servir tant
-    // que la lecture à distance n'est pas écartée.
-    el.disableRemotePlayback = true;
-    (el as HTMLAudioElement & { srcObject: unknown }).srcObject = ms;
-  } else {
-    blob = URL.createObjectURL(ms);
-    el.src = blob;
-  }
+  blob = URL.createObjectURL(ms);
+  el.src = blob;
 
   const stop = () => {
     if (closed) return;
@@ -150,11 +143,6 @@ export function feed(el: HTMLAudioElement, url: string, lost: () => void): Feed 
 
   ms.addEventListener("sourceclose", () => gone());
 
-  if (how.managed) {
-    ms.addEventListener("startstreaming", () => { held = false; last = Date.now(); });
-    ms.addEventListener("endstreaming", () => { held = true; });
-  }
-
   ms.addEventListener("sourceopen", () => {
     if (closed) return;
     try {
@@ -170,6 +158,5 @@ export function feed(el: HTMLAudioElement, url: string, lost: () => void): Feed 
     void pump();
   }, { once: true });
 
-  // Robinet fermé par le système : on ne compte pas ce silence-là.
-  return { stop, fed: () => (held ? Date.now() : last) };
+  return { stop, fed: () => last };
 }

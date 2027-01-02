@@ -4,6 +4,7 @@ import type { Dictionary } from "@/lib/i18n";
 import { station } from "@/content/station";
 import { useEffect } from "react";
 import { mount, setVolume, statusText, toggle, usePlayer } from "@/lib/player";
+import { Journal } from "./Journal";
 import { PlayIcon } from "./PlayButton";
 
 export function PlayerBar({ t }: { t: Dictionary["player"] }) {
@@ -15,6 +16,7 @@ export function PlayerBar({ t }: { t: Dictionary["player"] }) {
   const active = status !== "paused";
   return (
     <section aria-label={t.live} className="sticky bottom-0 z-40 bg-navy pb-[env(safe-area-inset-bottom)] text-white">
+      <Journal />
       <div className="wrap flex min-h-16 items-center gap-4 py-2 short:min-h-13 short:py-1">
         <button
           type="button"
