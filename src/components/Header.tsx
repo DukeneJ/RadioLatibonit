@@ -3,17 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { locales, routes, type Dictionary, type Locale } from "@/lib/i18n";
+import { languageCodes, languageNames, locales, routes, type Dictionary, type Locale } from "@/lib/i18n";
 import { Photo } from "./Photo";
-
-/** Étiquette courte de chaque langue, lisible dans les deux. */
-const short: Record<Locale, string> = { fr: "FR", ht: "HT" };
 
 export function Header({ lang, t }: { lang: Locale; t: Dictionary["nav"] }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const other: Locale = lang === "fr" ? "ht" : "fr";
-  const switchHref = pathname.replace(/^\/(fr|ht)(?=\/|$)/, `/${other}`);
+  // La même page dans une autre langue : seul le premier segment change.
+  const rest = pathname.replace(/^\/[^/]+/, "");
 
   useEffect(() => {
     if (!open) return;
@@ -52,20 +49,20 @@ export function Header({ lang, t }: { lang: Locale; t: Dictionary["nav"] }) {
         <nav aria-label={t.menu} className="hidden gap-7 lg:flex">{links}</nav>
 
         <div className="flex items-center gap-1.5">
-          {/* Les deux langues côte à côte : on voit celle qu'on lit et celle qu'on peut choisir. */}
+          {/* Les langues côte à côte : on voit celle qu'on lit et celles qu'on peut choisir. */}
           <div role="group" aria-label={t.language} className="flex min-h-11 items-center gap-0.5 rounded-full bg-navy/5 p-1 ring-1 ring-navy/15">
             {locales.map((code) =>
               code === lang ? (
-                <span key={code} aria-current="true" className="rounded-full bg-navy px-3 py-1.5 text-sm font-bold text-white">
-                  {short[code]}
+                <span key={code} aria-current="true" className="rounded-full bg-navy px-2.5 py-1.5 text-sm font-bold text-white sm:px-3">
+                  {languageCodes[code]}
                 </span>
               ) : (
                 <Link
-                  key={code} href={switchHref} hrefLang={code} lang={code} scroll={false} onClick={() => setOpen(false)}
-                  aria-label={t.switchTo}
-                  className="rounded-full px-3 py-1.5 text-sm font-bold text-navy/65 transition-colors hover:bg-white hover:text-navy"
+                  key={code} href={`/${code}${rest}`} hrefLang={code} lang={code} scroll={false} onClick={() => setOpen(false)}
+                  aria-label={languageNames[code]}
+                  className="rounded-full px-2.5 py-1.5 text-sm font-bold text-navy/65 transition-colors hover:bg-white hover:text-navy sm:px-3"
                 >
-                  {short[code]}
+                  {languageCodes[code]}
                 </Link>
               ),
             )}

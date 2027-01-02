@@ -21,19 +21,20 @@ function Row({ title, note, children }: { title: string; note?: string; children
 }
 
 export default async function Contact(props: PageProps) {
-  const { t } = await getPage(props);
+  const { lang, t } = await getPage(props);
   const c = t.contact;
   const link = "tap text-leaf underline decoration-2 underline-offset-6";
-  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${station.address.street}, ${station.address.city}`)}`;
+  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${station.address.street}, ${station.address.city}, Haiti`)}`;
   return (
     <>
       <PageTitle>{c.title}</PageTitle>
       <div className="wrap py-4 sm:py-12">
         <Row title={c.phone}>{station.phones.map((p) => <div key={p.href}><a href={p.href} className={link}>{p.label}</a></div>)}</Row>
+        <Row title={c.direction}><a href={station.direction.href} className={link}>{station.direction.label}</a></Row>
         <Row title={c.whatsapp} note={c.whatsappNote}><a href={`https://wa.me/${station.whatsapp.number}`} target="_blank" rel="noreferrer" className={link}>{station.whatsapp.label}</a></Row>
         <Row title={c.email} note={c.emailNote}><a href={`mailto:${station.email}`} className={link}>{station.email}</a></Row>
         <Row title={c.address}>
-          <address className="not-italic">{station.address.street}<br />{station.address.city}<br />{c.postal} {station.address.postalCode}</address>
+          <address className="not-italic">{station.address.street}<br />{station.address.city}, {station.address.country[lang]}<br />{c.postal} {station.address.postalCode}</address>
           <a href={map} target="_blank" rel="noreferrer" className={`${link} mt-2`}>{c.map}</a>
         </Row>
         <Row title={c.follow}>

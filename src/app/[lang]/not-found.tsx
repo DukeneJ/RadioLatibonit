@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { dictionaries } from "@/lib/i18n";
+import { dictionaries, localeOf } from "@/lib/i18n";
 
 export default function NotFound() {
-  const lang = usePathname().startsWith("/ht") ? "ht" : "fr";
+  const lang = localeOf(usePathname());
   const t = dictionaries[lang].notFound;
   return (
     <div className="wrap py-24">

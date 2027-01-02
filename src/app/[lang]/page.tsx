@@ -34,7 +34,7 @@ export default async function Home(props: PageProps) {
         <div className="wrap py-12 sm:py-16 short:py-7">
           <p className="flex items-center gap-3 text-xs font-bold tracking-[0.18em] text-maize uppercase sm:text-sm">
             <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-signal ring-2 ring-white/90" />
-            {station.frequency} FM · {station.address.city}
+            {station.frequency} FM · {station.address.city}, {station.address.country[lang]}
           </p>
 
           <h1 className="sign mt-4 text-[clamp(2.9rem,14vw,7rem)] leading-[0.88] sm:mt-5 short:text-[clamp(2.4rem,9vw,3.5rem)]">

@@ -2,7 +2,7 @@ export const fr = {
   nav: {
     home: "Accueil", direct: "En direct", programmes: "Programmes", equipe: "Équipe",
     "a-propos": "À propos", publicite: "Publicité", contact: "Contact",
-    menu: "Menu", close: "Fermer", skip: "Aller au contenu", switchTo: "Kreyòl",
+    menu: "Menu", close: "Fermer", skip: "Aller au contenu",
     language: "Langue",
   },
   player: {
@@ -50,7 +50,7 @@ export const fr = {
   },
   contact: {
     title: "Contact", description: "Téléphone, WhatsApp, email et adresse de Radio Latibonit à Saint-Marc, Haïti.",
-    phone: "Ligne du studio", whatsapp: "WhatsApp", whatsappNote: "Notes vocales et informations", email: "Email", emailNote: "Affaires et publicité",
+    phone: "Ligne du studio", direction: "Direction", whatsapp: "WhatsApp", whatsappNote: "Notes vocales et informations", email: "Email", emailNote: "Affaires et publicité",
     address: "Studio principal", postal: "Code postal", map: "Voir sur la carte", follow: "Nous suivre",
   },
   notFound: { title: "Cette page n’existe pas", back: "Aller à l’accueil" },

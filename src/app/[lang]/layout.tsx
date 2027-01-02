@@ -47,7 +47,7 @@ export default async function Layout({ children, params }: { children: ReactNode
         <a href="#contenu" className="sr-only z-60 bg-white p-4 font-bold focus:not-sr-only focus:fixed">{t.nav.skip}</a>
         <Header lang={lang} t={t.nav} />
         <main id="contenu" className="flex-1">{children}</main>
-        <Footer t={t.contact} />
+        <Footer lang={lang} t={t.contact} />
         <PlayerBar t={t.player} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </body>

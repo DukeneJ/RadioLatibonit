@@ -1,7 +1,7 @@
 import { station } from "@/content/station";
-import type { Dictionary } from "@/lib/i18n";
+import type { Dictionary, Locale } from "@/lib/i18n";
 
-export function Footer({ t }: { t: Dictionary["contact"] }) {
+export function Footer({ lang, t }: { lang: Locale; t: Dictionary["contact"] }) {
   const link = "tap font-semibold underline underline-offset-4 hover:decoration-2";
   return (
     <footer className="border-t border-navy/15 bg-white">
@@ -11,7 +11,7 @@ export function Footer({ t }: { t: Dictionary["contact"] }) {
           <p>{station.slogan}</p>
         </div>
         <address className="not-italic">
-          {station.address.street}<br />{station.address.city}<br />{station.address.postalCode}
+          {station.address.street}<br />{station.address.city}, {station.address.country[lang]}<br />{station.address.postalCode}
         </address>
         <ul>
           {station.phones.map((p) => <li key={p.href}><a className={link} href={p.href}>{p.label}</a></li>)}

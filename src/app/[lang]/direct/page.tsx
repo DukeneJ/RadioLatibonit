@@ -27,7 +27,7 @@ function WhatsAppIcon() {
 }
 
 export default async function Direct(props: PageProps) {
-  const { t } = await getPage(props);
+  const { lang, t } = await getPage(props);
   const card = "group flex items-center gap-4 rounded-2xl border border-navy/12 bg-white p-5 transition-colors hover:border-navy hover:bg-navy hover:text-white";
   const badge = "grid size-11 shrink-0 place-items-center rounded-full bg-sky text-navy transition-colors group-hover:bg-maize";
   return (
@@ -36,7 +36,7 @@ export default async function Direct(props: PageProps) {
         <div className="wrap py-10 sm:py-16 short:py-6">
           <p className="flex items-center gap-3 text-xs font-bold tracking-[0.18em] text-maize uppercase sm:text-sm">
             <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-signal ring-2 ring-white/90" />
-            {station.frequency} FM · {station.address.city}
+            {station.frequency} FM · {station.address.city}, {station.address.country[lang]}
           </p>
           <h1 className="sign mt-4 text-[clamp(2.1rem,6vw,4.25rem)]">{t.direct.title}</h1>
           <OnAir label={t.home.onAir} />

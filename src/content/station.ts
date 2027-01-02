@@ -17,9 +17,11 @@ export const station = {
     { label: "+509 3785-1111", href: "tel:+50937851111" },
     { label: "+509 3508-7777", href: "tel:+50935087777" },
   ],
+  /** Ligne de la direction, distincte de celle du studio. */
+  direction: { label: "+509 3777-4994", href: "tel:+50937774994" },
   whatsapp: { label: "+509 3785-1111", number: "50937851111" },
   email: "radiolatibonit@gmail.com",
-  address: { street: "169, rue Louverture", city: "Saint-Marc, Haïti", postalCode: "HT4310" },
+  address: { street: "169, rue Louverture", city: "Saint-Marc", country: { fr: "Haïti", ht: "Ayiti", en: "Haiti" } as Text, postalCode: "HT4310" },
   facebook: "https://www.facebook.com/radiolatibonit",
   youtube: "https://www.youtube.com/@radiolatibonit911",
 } as const;
@@ -37,14 +39,14 @@ export type Member = {
 export const management: Member[] = [
   {
     name: "Jocelyn Ulysse",
-    role: { fr: "Président-directeur général", ht: "Prezidan direktè jeneral" },
+    role: { fr: "Président-directeur général", ht: "Prezidan direktè jeneral", en: "President and chief executive" },
     photo: "/images/jocelyn-ulysse.webp",
     position: "40% 4%",
     zoom: 1.35,
   },
   {
     name: "Mike Tholens Saint-Vil",
-    role: { fr: "Superviseur", ht: "Sipèvizè" },
+    role: { fr: "Superviseur", ht: "Sipèvizè", en: "Supervisor" },
     photo: "/images/mike-tholens-saint-vil.webp",
   },
 ];
@@ -52,25 +54,25 @@ export const management: Member[] = [
 export const hosts: Member[] = [
   {
     name: "Jean-Baptiste Sainmadieu",
-    role: { fr: "Présentateur sportif", ht: "Prezantatè espò" },
+    role: { fr: "Présentateur sportif", ht: "Prezantatè espò", en: "Sports presenter" },
     photo: "/images/jean-baptiste-sainmadieu.webp",
   },
   {
     name: "Yfeto Altidor",
-    role: { fr: "Journaliste", ht: "Jounalis" },
+    role: { fr: "Journaliste", ht: "Jounalis", en: "Journalist" },
     photo: "/images/yfeto-altidor.webp",
     zoom: 1.35,
   },
   {
     name: "Clyford Charles",
-    role: { fr: "Présentateur musical", ht: "Prezantatè mizik" },
+    role: { fr: "Présentateur musical", ht: "Prezantatè mizik", en: "Music presenter" },
     photo: "/images/clyford-charles.webp",
     zoom: 1.3,
     facebook: "https://www.facebook.com/DONFORDMIX/",
   },
   {
     name: "Médé Junior",
-    role: { fr: "Journaliste", ht: "Jounalis" },
+    role: { fr: "Journaliste", ht: "Jounalis", en: "Journalist" },
     photo: "/images/mede-junior.webp",
     zoom: 1.3,
   },

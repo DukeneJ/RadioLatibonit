@@ -4,7 +4,7 @@ export const ht: Dictionary = {
   nav: {
     home: "Akèy", direct: "An dirèk", programmes: "Pwogram", equipe: "Ekip",
     "a-propos": "Kiyès nou ye", publicite: "Piblisite", contact: "Kontak",
-    menu: "Meni", close: "Fèmen", skip: "Ale nan kontni a", switchTo: "Français",
+    menu: "Meni", close: "Fèmen", skip: "Ale nan kontni a",
     language: "Lang",
   },
   player: {
@@ -52,7 +52,7 @@ export const ht: Dictionary = {
   },
   contact: {
     title: "Kontak", description: "Telefòn, WhatsApp, imèl ak adrès Radio Latibonit nan vil Sen Mak, Ayiti.",
-    phone: "Liy estidyo a", whatsapp: "WhatsApp", whatsappNote: "Nòt vokal ak enfòmasyon", email: "Imèl", emailNote: "Biznis ak piblisite",
+    phone: "Liy estidyo a", direction: "Direksyon", whatsapp: "WhatsApp", whatsappNote: "Nòt vokal ak enfòmasyon", email: "Imèl", emailNote: "Biznis ak piblisite",
     address: "Estidyo prensipal", postal: "Kòd postal", map: "Wè sou kat la", follow: "Swiv nou",
   },
   notFound: { title: "Paj sa a pa egziste", back: "Ale nan paj akèy la" },
