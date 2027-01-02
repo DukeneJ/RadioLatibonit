@@ -20,7 +20,7 @@ export function LiveVideo({ t }: { t: Dictionary["direct"] }) {
 
   // La radio et la vidéo ne parlent pas en même temps.
   useEffect(() => {
-    if (!muted && (audio === "playing" || audio === "loading")) setMuted(true);
+    if (!muted && audio !== "paused") setMuted(true);
   }, [audio, muted]);
 
   useEffect(() => {

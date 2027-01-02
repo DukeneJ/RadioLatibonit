@@ -8,8 +8,9 @@ export const ht: Dictionary = {
     language: "Lang",
   },
   player: {
-    listen: "Koute an dirèk", stop: "Kanpe", loading: "N ap konekte…", live: "An dirèk",
-    error: "Dirèk la pa reponn. Tcheke koneksyon ou, epi eseye ankò.", retry: "Eseye ankò",
+    listen: "Koute an dirèk", stop: "Kanpe", retry: "Eseye ankò", live: "An dirèk",
+    connecting: "N ap konekte…", buffering: "N ap chaje son an…", reconnecting: "N ap rekonekte…",
+    offline: "Dirèk la pa reponn. Tcheke koneksyon ou, epi eseye ankò.",
     volume: "Volim", dial: "Kadran FM sou 91.1",
   },
   home: {

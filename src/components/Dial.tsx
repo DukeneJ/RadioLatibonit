@@ -39,7 +39,7 @@ export function Dial({ t }: { t: Dictionary["player"] }) {
           <span
             data-status={status}
             className="needle absolute -top-3 h-[3.25rem] w-1.5 -translate-x-1/2 rounded-full bg-signal"
-            style={{ left: at(status === "playing" ? 91.1 : 88.5) }}
+            style={{ left: at(status === "live" ? 91.1 : 88.5) }}
           />
         </div>
       </div>

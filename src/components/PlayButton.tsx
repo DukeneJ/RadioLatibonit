@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dictionary } from "@/lib/i18n";
-import { toggle, usePlayer } from "@/lib/player";
+import { statusText, toggle, usePlayer } from "@/lib/player";
 
 export function PlayIcon({ active, className = "size-5" }: { active: boolean; className?: string }) {
   return (
@@ -13,8 +13,12 @@ export function PlayIcon({ active, className = "size-5" }: { active: boolean; cl
 
 export function PlayButton({ t, className = "" }: { t: Dictionary["player"]; className?: string }) {
   const { status } = usePlayer();
-  const active = status === "playing" || status === "loading";
-  const label = status === "loading" ? t.loading : status === "playing" ? t.stop : status === "error" ? t.retry : t.listen;
+  // Hors pause, l'auditeur veut du son : le bouton sert à l'arrêter.
+  const active = status !== "paused";
+  const label = status === "live" ? t.stop
+    : status === "offline" ? t.retry
+    : active ? statusText(t, status) ?? t.stop
+    : t.listen;
   return (
     <button
       type="button"

@@ -6,8 +6,9 @@ export const fr = {
     language: "Langue",
   },
   player: {
-    listen: "Écouter en direct", stop: "Arrêter", loading: "Connexion…", live: "En direct",
-    error: "Le direct ne répond pas. Vérifiez votre connexion, puis réessayez.", retry: "Réessayer",
+    listen: "Écouter en direct", stop: "Arrêter", retry: "Réessayer", live: "En direct",
+    connecting: "Connexion…", buffering: "Mise en mémoire…", reconnecting: "Reconnexion…",
+    offline: "Le direct ne répond pas. Vérifiez votre connexion, puis réessayez.",
     volume: "Volume", dial: "Cadran FM réglé sur 91.1",
   },
   home: {
