@@ -50,6 +50,7 @@ export const fr = {
   },
   contact: {
     title: "Contact", description: "Téléphone, WhatsApp, email et adresse de Radio Latibonit à Saint-Marc, Haïti.",
+    intro: "Le studio est ouvert. Appelez, écrivez, ou passez nous voir à Saint-Marc.",
     phone: "Ligne du studio", direction: "Direction", whatsapp: "WhatsApp", whatsappNote: "Notes vocales et informations", email: "Email", emailNote: "Affaires et publicité",
     address: "Studio principal", postal: "Code postal", map: "Voir sur la carte", follow: "Nous suivre",
   },

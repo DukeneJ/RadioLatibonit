@@ -52,6 +52,7 @@ export const en: Dictionary = {
   },
   contact: {
     title: "Contact", description: "Phone, WhatsApp, email and address of Radio Latibonit in Saint-Marc, Haiti.",
+    intro: "The studio is open. Call, write, or come and see us in Saint-Marc.",
     phone: "Studio line", direction: "Management", whatsapp: "WhatsApp", whatsappNote: "Voice notes and information", email: "Email", emailNote: "Business and advertising",
     address: "Main studio", postal: "Postal code", map: "View on the map", follow: "Follow us",
   },

@@ -52,6 +52,7 @@ export const ht: Dictionary = {
   },
   contact: {
     title: "Kontak", description: "Telefòn, WhatsApp, imèl ak adrès Radio Latibonit nan vil Sen Mak, Ayiti.",
+    intro: "Estidyo a louvri. Rele nou, ekri nou, oswa pase wè nou nan Sen Mak.",
     phone: "Liy estidyo a", direction: "Direksyon", whatsapp: "WhatsApp", whatsappNote: "Nòt vokal ak enfòmasyon", email: "Imèl", emailNote: "Biznis ak piblisite",
     address: "Estidyo prensipal", postal: "Kòd postal", map: "Wè sou kat la", follow: "Swiv nou",
   },
